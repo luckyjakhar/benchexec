@@ -32,7 +32,7 @@ import {
   renderOptgroupsSetting,
   getConfidenceIntervalBorders,
   getDataPointsOfRegression,
-  hasOnlyMissingCategories,
+  hasNoExpectedVerdictCategories,
   renderResetButton,
 } from "../utils/plot";
 import calcRegression from "regression";
@@ -97,13 +97,15 @@ export default class ScatterPlot extends React.Component {
     const defaultName =
       getRunSetName(this.props.tools[0]) + " " + this.props.columns[0][1];
 
-    const onlyMissingCategories = hasOnlyMissingCategories(this.props.table);
+    const onlyNonVerdictCategories =
+      this.props.hasNoExpectedVerdictCategories ??
+      hasNoExpectedVerdictCategories(this.props.table);
     let { results, scaling, toolX, toolY, columnX, columnY, line, regression } =
       {
         ...this.defaultValues,
         ...getURLParameters(),
       };
-    if (onlyMissingCategories) {
+    if (onlyNonVerdictCategories) {
       results = this.resultsOptions.all;
     }
 
@@ -150,7 +152,7 @@ export default class ScatterPlot extends React.Component {
       nameY: defaultName,
       value: false,
       areAllColsHidden,
-      isResultSelectionDisabled: onlyMissingCategories,
+      isResultSelectionDisabled: onlyNonVerdictCategories,
     };
 
     if (dataX && !areAllColsHidden) {

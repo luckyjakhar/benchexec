@@ -26,7 +26,7 @@ import {
   getFirstVisibles,
 } from "../utils/utils";
 import {
-  hasOnlyMissingCategories,
+  hasNoExpectedVerdictCategories,
   renderResetButton,
   renderSetting,
 } from "../utils/plot";
@@ -67,12 +67,14 @@ export default class QuantilePlot extends React.Component {
   setPlotData() {
     const queryProps = getURLParameters();
 
-    const onlyMissingCategories = hasOnlyMissingCategories(this.props.table);
+    const onlyNonVerdictCategories =
+      this.props.hasNoExpectedVerdictCategories ??
+      hasNoExpectedVerdictCategories(this.props.table);
     let { selection, plot, scaling, results } = {
       ...this.defaultValues,
       ...queryProps,
     };
-    if (onlyMissingCategories) {
+    if (onlyNonVerdictCategories) {
       results = this.resultsOptions.all;
     }
 
@@ -130,7 +132,7 @@ export default class QuantilePlot extends React.Component {
       isInvisible: [],
       areAllColsHidden: selection === undefined,
       isResultSelectionDisabled:
-        plot === this.plotOptions.scoreBased || onlyMissingCategories,
+        plot === this.plotOptions.scoreBased || onlyNonVerdictCategories,
     };
   }
 
@@ -345,7 +347,7 @@ export default class QuantilePlot extends React.Component {
         let value = null;
         if (
           runResult.category === "correct" ||
-          (!this.state.isResultSelectionDisabled &&
+          (!isPlotScoreBased &&
             this.state.results !== this.resultsOptions.correct)
         ) {
           value = runResult.values[colIdx].raw || null;
