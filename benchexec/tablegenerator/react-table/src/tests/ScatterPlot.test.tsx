@@ -205,51 +205,34 @@ describe("Scatter Plot linear regression should match HTML snapshot", () => {
 });
 
 describe("Scatter Plot logarithmic regression", () => {
-  const collectNodes = (
-    node: unknown,
-    predicate: (el: {
-      type: string;
-      props: Record<string, unknown>;
-    }) => boolean,
-  ): Array<{ type: string; props: Record<string, unknown> }> => {
-    if (!node || typeof node !== "object") {
-      return [];
-    }
-    const el = node as {
-      type?: string;
-      props?: Record<string, unknown>;
-      children?: unknown[];
-    };
-    const matches =
-      typeof el.type === "string" &&
-      el.props &&
-      predicate({ type: el.type, props: el.props })
-        ? [{ type: el.type, props: el.props }]
-        : [];
-    const children = Array.isArray(el.children) ? el.children : [];
-    return children.reduce(
-      (acc, child) => acc.concat(collectNodes(child, predicate)),
-      matches,
-    );
-  };
-
   it("omits non-positive points in logarithmic scale so SVG paths never contain NaN", () => {
-    const cpuOptions = colsWithToolRef
-      .filter((col) => col.display_title === "cputime")
-      .map((col) => ({
-        value: col.toolIdx + "-" + col.colIdx,
-        toString: () => col.display_title + " of runset " + col.toolIdx,
-      }));
-    const params = getSelections(cpuOptions[0], cpuOptions[1] ?? cpuOptions[0]);
+    const cpuCol = colsWithToolRef.find(
+      (col) => col.toolIdx === 0 && col.display_title === "cputime",
+    );
+    const wallCol = colsWithToolRef.find(
+      (col) => col.toolIdx === 0 && col.display_title === "walltime",
+    );
+    if (!cpuCol || !wallCol) {
+      throw new Error("Expected cputime and walltime columns for run set 0");
+    }
+
+    const params = getSelections(
+      {
+        value: `${cpuCol.toolIdx}-${cpuCol.colIdx}`,
+        toString: () => `${cpuCol.display_title} of runset ${cpuCol.toolIdx}`,
+      },
+      {
+        value: `${wallCol.toolIdx}-${wallCol.colIdx}`,
+        toString: () => `${wallCol.display_title} of runset ${wallCol.toolIdx}`,
+      },
+    );
     setUrlParams({
       ...params,
       scaling: plotInstance.scalingOptions.logarithmic,
       regression: plotInstance.regressionOptions.linear,
     });
 
-    const tree = plot.toJSON();
-    const regPaths = collectNodes(
-      tree,
+    const regPaths = plot.root.findAll(
       (el) =>
         el.type === "path" &&
         typeof el.props.className === "string" &&
@@ -261,13 +244,16 @@ describe("Scatter Plot logarithmic regression", () => {
       expect(p.props.d).not.toContain("NaN");
     }
 
-    const regCircles = collectNodes(
-      tree,
+    const regMarkGroups = plot.root.findAll(
       (el) =>
-        el.type === "circle" &&
+        el.type === "g" &&
         typeof el.props.className === "string" &&
         el.props.className.includes("regression-line"),
     );
+    const regCircles = regMarkGroups.flatMap((group) =>
+      group.findAllByType("circle"),
+    );
+    expect(regCircles.length).toBeGreaterThan(0);
     for (const c of regCircles) {
       expect(Number.isNaN(c.props.cx)).toBe(false);
       expect(Number.isNaN(c.props.cy)).toBe(false);
